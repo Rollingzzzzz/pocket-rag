@@ -23,6 +23,9 @@ done
 
 echo "✅ System environment clear! Starting Zero-Touch Installation..."
 
+# Stop any running instances to avoid port conflicts
+systemctl stop pocketbase pocket-rag-engine 2>/dev/null || true
+
 # 1. System Dependencies
 echo "📦 [1/7] Installing System Dependencies (curl, python3-venv, sqlite3, ufw)..."
 apt-get update -qq
@@ -40,7 +43,7 @@ sleep 2
 echo "📥 Pulling BAAI/bge-m3 embedding model (zero latency pre-cache)..."
 ollama pull bge-m3
 
-# 3. Create Target Directory & Copy App Files
+# 3. Create Target Directory & Copy App Files (Copy BEFORE starting services)
 echo "📁 [3/7] Setting up /opt/pocket-rag application structure..."
 mkdir -p "${INSTALL_DIR}"
 cp -r "${REPO_DIR}/core" "${INSTALL_DIR}/"
@@ -68,15 +71,15 @@ python3 -m venv --clear "${INSTALL_DIR}/venv"
 echo "📥 Pre-caching FlashRank Cross-Encoder Reranker model..."
 "${INSTALL_DIR}/venv/bin/python" -c "from flashrank import Ranker; Ranker(model_name='ms-marco-MiniLM-L-12-v2')"
 
-# 6. Install Systemd Services & Firewall
+# 6. Install Systemd Services & Firewall (Start Services LAST)
 echo "⚙️ [6/7] Installing Systemd Services & Hardening UFW Firewall..."
 cp "${REPO_DIR}/systemd/pocketbase.service" /etc/systemd/system/
 cp "${REPO_DIR}/systemd/pocket-rag-engine.service" /etc/systemd/system/
 
 systemctl daemon-reload
 systemctl enable --now pocketbase
-sleep 2
-systemctl restart pocket-rag-engine
+systemctl enable --now pocket-rag-engine
+systemctl restart pocketbase pocket-rag-engine
 
 # Firewall rules
 ufw allow 80/tcp comment 'Allow PocketBase Web UI' || true
