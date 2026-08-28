@@ -4,7 +4,10 @@ import requests
 import math
 import html
 import chromadb
-import pymupdf
+try:
+    import pymupdf as fitz
+except ImportError:
+    import fitz
 from fastapi import FastAPI
 from pydantic import BaseModel
 import threading
@@ -99,7 +102,7 @@ def process_pending_documents():
                             f.write(pdf_res.content)
                         
                         try:
-                            pdf_doc = pymupdf.open(temp_pdf_path)
+                            pdf_doc = fitz.open(temp_pdf_path)
                             total_pages = len(pdf_doc)
                             
                             if total_pages == 0:
