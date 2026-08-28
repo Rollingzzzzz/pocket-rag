@@ -1,0 +1,12 @@
+pb_data/
+chroma_db/
+venv/
+backups/
+test_pdfs/
+*.tar.gz
+*.db
+*.sqlite
+__pycache__/
+*.pyc
+.DS_Store
+/tmp/

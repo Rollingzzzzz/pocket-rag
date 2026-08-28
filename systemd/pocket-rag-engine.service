@@ -1,0 +1,19 @@
+[Unit]
+Description=Pocket-RAG Python Vector Engine Service
+After=network.target pocketbase.service
+
+[Service]
+Type=simple
+User=root
+Group=root
+WorkingDirectory=/opt/pocket-rag
+Environment="PYTHONUNBUFFERED=1"
+Environment="PB_URL=http://127.0.0.1:80"
+Environment="OLLAMA_URL=http://127.0.0.1:11434/api/embeddings"
+Environment="CHROMA_DB_DIR=/opt/pocket-rag/chroma_db"
+ExecStart=/opt/pocket-rag/venv/bin/python -m uvicorn core.vector_engine:app --host 127.0.0.1 --port 8001
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pocket-RAG | Pure PocketBase Architecture</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        body { background-color: #0f172a; color: #ffffff !important; font-family: system-ui, -apple-system, sans-serif; }
+        .glass-card { background: #1e293b; border: 1px solid #475569; border-radius: 16px; }
+        .btn-cyber { background: #2563eb; border: none; font-weight: 600; color: #ffffff !important; }
+        .btn-cyber:hover { background: #1d4ed8; color: #ffffff !important; }
+        .doc-item { background: #0f172a; border: 1px solid #475569; border-radius: 10px; padding: 10px 14px; margin-bottom: 10px; display: flex; align-items: center; justify-content: space-between; color: #ffffff !important; }
+        .doc-title { max-width: 170px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #ffffff !important; font-weight: 600; font-size: 0.9rem; }
+        .chat-box { height: 520px; overflow-y: auto; background: #0f172a; border-radius: 12px; padding: 20px; border: 1px solid #475569; }
+        .msg-user { background: #2563eb; color: #ffffff !important; padding: 12px 16px; border-radius: 14px 14px 2px 14px; max-width: 80%; float: right; clear: both; margin-bottom: 12px; font-weight: 500; }
+        .msg-bot { background: #1e293b; border: 1px solid #475569; color: #ffffff !important; padding: 14px 18px; border-radius: 14px 14px 14px 2px; max-width: 88%; float: left; clear: both; margin-bottom: 12px; line-height: 1.6; }
+        .badge-pending { background-color: #f59e0b; color: #000000 !important; font-weight: bold; font-size: 0.75rem; }
+        .badge-processed { background-color: #10b981; color: #000000 !important; font-weight: bold; font-size: 0.75rem; }
+        .badge-error { background-color: #ef4444; color: #ffffff !important; font-weight: bold; font-size: 0.75rem; }
+        .score-badge { background-color: #06b6d4; color: #000000 !important; font-weight: 700; font-size: 0.8rem; border-radius: 6px; padding: 3px 8px; }
+        .btn-delete { background-color: #ef4444 !important; color: #ffffff !important; border: none; font-weight: bold; padding: 3px 8px; border-radius: 6px; font-size: 0.75rem; }
+        * { color: #ffffff; }
+    </style>
+</head>
+<body class="p-4" style="color: #ffffff !important;">
+    <div class="container max-w-5xl">
+        <!-- HEADER -->
+        <div class="d-flex justify-content-between align-items-center mb-4 pb-2 border-bottom border-secondary">
+            <div>
+                <h2 class="m-0 fw-bold" style="color: #ffffff !important;">⚡ Pocket-RAG <small style="color: #60a5fa !important;" class="fs-6">(Native PocketBase + BGE-M3 Engine)</small></h2>
+                <small style="color: #cbd5e1 !important;">Sifir Gecikmeli Offline Dokuman Arama & Vektor Soru Cevaplama</small>
+            </div>
+            <div>
+                <a href="/_/" target="_blank" class="btn btn-sm btn-outline-warning me-2 fw-semibold" style="color: #facc15 !important;">⚙️ Admin Paneli</a>
+                <span id="userInfo" style="display:none;">
+                    <span id="userEmail" class="badge bg-info text-dark me-2 fs-6"></span>
+                    <button onclick="logout()" class="btn btn-sm btn-outline-danger">Cikis</button>
+                </span>
+            </div>
+        </div>
+
+        <!-- AUTH FORM -->
+        <div id="authSection" class="glass-card p-4 mb-4">
+            <h4 class="mb-3 fw-bold" style="color: #ffffff !important;">Giris Yap / Kayit Ol</h4>
+            <div class="row g-2">
+                <div class="col-md-5"><input type="email" id="authEmail" class="form-control bg-dark text-white border-secondary" placeholder="E-posta (Orn: test@gmail.com)"></div>
+                <div class="col-md-5"><input type="password" id="authPass" class="form-control bg-dark text-white border-secondary" placeholder="Sifre"></div>
+                <div class="col-md-2">
+                    <button id="loginBtn" onclick="login()" class="btn btn-cyber w-100">Giris / Kayit</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- MAIN APP -->
+        <div id="appSection" style="display:none;">
+            <div class="row g-4">
+                <!-- LEFT: DOCUMENTS & UPLOAD -->
+                <div class="col-md-5">
+                    <div class="glass-card p-3 mb-3">
+                        <h5 class="fw-bold mb-3" style="color: #ffffff !important;">📄 PDF Dokuman Yukle</h5>
+                        <input type="file" id="fileInput" accept=".pdf" class="form-control bg-dark text-white border-secondary mb-3">
+                        <button onclick="uploadDoc()" class="btn btn-success btn-sm w-100 fw-bold">Yukle & Vektorle 🚀</button>
+                    </div>
+
+                    <div class="glass-card p-3">
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <h5 class="m-0 fw-bold" style="color: #ffffff !important;">📚 Dokuman Listesi</h5>
+                            <button onclick="loadDocs()" class="btn btn-sm btn-outline-light py-0">Yenile</button>
+                        </div>
+                        <p class="small mb-2" style="color: #cbd5e1 !important;">Sorgulanacak dokumanlari tikleyin:</p>
+                        <div id="docList">Yukleniyor...</div>
+                    </div>
+                </div>
+
+                <!-- RIGHT: CHATBOX -->
+                <div class="col-md-7">
+                    <div class="glass-card p-3">
+                        <div class="d-flex justify-content-between align-items-center mb-3">
+                            <h5 class="m-0 fw-bold" style="color: #ffffff !important;">💬 Dokuman Sorgulama</h5>
+                            <small class="badge bg-secondary" style="color: #f1f5f9 !important;">Max 20 Mesaj Saklanir</small>
+                        </div>
+                        <div id="chatBox" class="chat-box mb-3">
+                            <div class="msg-bot" style="color: #ffffff !important;">Merhaba! Sol taraftan dokuman tikleyip sorunuzu yazin ve Enter'a basin.</div>
+                        </div>
+                        <div class="input-group">
+                            <input type="text" id="queryInput" class="form-control bg-dark text-white border-secondary" placeholder="Sorunuzu yazin ve Enter'a basin..." onkeydown="if(event.key==='Enter') sendQuery()">
+                            <button onclick="sendQuery()" class="btn btn-cyber px-4">Sor 🚀</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/pocketbase/dist/pocketbase.umd.js"></script>
+    <script>
+        console.log("[Pocket-RAG] Initializing PocketBase Client...");
+        const pb = new PocketBase(window.location.origin);
+
+        function decodeAndEscapeHTML(str) {
+            if (!str) return '';
+            const txt = document.createElement('textarea');
+            txt.innerHTML = str;
+            const unescaped = txt.value;
+            
+            return String(unescaped)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#039;');
+        }
+
+        function updateUI() {
+            if (pb.authStore.isValid) {
+                document.getElementById('authSection').style.display = 'none';
+                document.getElementById('appSection').style.display = 'block';
+                document.getElementById('userInfo').style.display = 'inline-block';
+                document.getElementById('userEmail').innerText = pb.authStore.model.email;
+                loadDocs();
+                loadChatHistory();
+                setupSSERealtime();
+            } else {
+                document.getElementById('authSection').style.display = 'block';
+                document.getElementById('appSection').style.display = 'none';
+                document.getElementById('userInfo').style.display = 'none';
+            }
+        }
+
+        function setupSSERealtime() {
+            try {
+                pb.collection('documents').subscribe('*', function(e) {
+                    console.log('[SSE Realtime Event]', e.action, e.record);
+                    loadDocs();
+                });
+                console.log('[Pocket-RAG] Realtime SSE Subscribed to documents collection!');
+            } catch(err) {
+                console.warn('[Pocket-RAG] SSE Subscription error:', err);
+            }
+        }
+
+        async function login() {
+            const email = document.getElementById('authEmail').value;
+            const pass = document.getElementById('authPass').value;
+            try {
+                await pb.collection('users').authWithPassword(email, pass);
+            } catch (err) {
+                try {
+                    await pb.collection('users').create({ email, password: pass, passwordConfirm: pass });
+                    await pb.collection('users').authWithPassword(email, pass);
+                } catch (e) {
+                    alert('Giris/Kayit hatasi: ' + decodeAndEscapeHTML(e.message));
+                }
+            }
+            updateUI();
+        }
+
+        function logout() { pb.authStore.clear(); updateUI(); }
+
+        async function deleteDoc(el) {
+            const docId = el.getAttribute('data-id');
+            if (!confirm("Dokumani tamamen silmek istediginize emin misiniz?")) return;
+            console.log("[Pocket-RAG] Deleting doc ID:", docId);
+            try {
+                await pb.collection('documents').delete(docId);
+                console.log("[Pocket-RAG] Doc & Vectors deleted successfully:", docId);
+                loadDocs();
+            } catch (err) {
+                console.error("[Pocket-RAG] Delete error:", err.message);
+                alert("Silme hatasi: " + decodeAndEscapeHTML(err.message));
+            }
+        }
+
+        async function uploadDoc() {
+            const input = document.getElementById('fileInput');
+            if (!input.files[0]) return alert('PDF dosyasi secin!');
+            if (input.files[0].size > 26214400) return alert('Dosya boyutu 25MB\'dan buyuk olamaz!');
+            
+            const formData = new FormData();
+            formData.append('name', input.files[0].name);
+            formData.append('file', input.files[0]);
+            formData.append('status', 'pending');
+            formData.append('user', pb.authStore.model.id);
+
+            try {
+                await pb.collection('documents').create(formData);
+                input.value = '';
+                loadDocs();
+            } catch (err) { alert('Yukleme hatasi: ' + decodeAndEscapeHTML(err.message)); }
+        }
+
+        async function loadDocs() {
+            console.log("[Pocket-RAG] Loading documents list...");
+            const listEl = document.getElementById('docList');
+            try {
+                const docs = await pb.collection('documents').getFullList({ sort: '-created' });
+                if (docs.length === 0) {
+                    listEl.innerHTML = '<span style="color:#cbd5e1 !important;">Henuz dokuman yok.</span>';
+                    return;
+                }
+                
+                var html = '';
+                for (var i = 0; i < docs.length; i++) {
+                    var d = docs[i];
+                    var statusRaw = d.status || 'pending';
+                    var badgeClass = 'badge-pending';
+                    var badgeText = '⏳ ' + statusRaw;
+
+                    if (statusRaw === 'processed') {
+                        badgeClass = 'badge-processed';
+                        badgeText = '✅ Egitildi';
+                    } else if (statusRaw === 'error') {
+                        badgeClass = 'badge-error';
+                        badgeText = '❌ Hata';
+                    } else if (statusRaw.startsWith('İşleniyor') || statusRaw.startsWith('Isleniyor')) {
+                        badgeClass = 'badge-pending';
+                        badgeText = '⏳ ' + decodeAndEscapeHTML(statusRaw);
+                    }
+                    
+                    var cleanName = decodeAndEscapeHTML(d.name);
+                    var cleanId = decodeAndEscapeHTML(d.id);
+
+                    html += '<div class="doc-item flex-nowrap">';
+                    html += '  <div class="d-flex align-items-center flex-grow-1 overflow-hidden me-2">';
+                    html += '    <input type="checkbox" class="doc-check form-check-input me-2 flex-shrink-0" value="' + cleanId + '" checked>';
+                    html += '    <strong class="doc-title" title="' + cleanName + '">' + cleanName + '</strong>';
+                    html += '  </div>';
+                    html += '  <div class="d-flex align-items-center flex-shrink-0">';
+                    html += '    <span class="badge ' + badgeClass + ' me-2">' + badgeText + '</span>';
+                    html += '    <button onclick="deleteDoc(this)" data-id="' + cleanId + '" class="btn-delete flex-shrink-0">🗑️ Sil</button>';
+                    html += '  </div>';
+                    html += '</div>';
+                }
+                listEl.innerHTML = html;
+            } catch (err) {
+                listEl.innerHTML = '<span style="color:#f87171 !important;">Hata: ' + decodeAndEscapeHTML(err.message) + '</span>';
+            }
+        }
+
+        async function loadChatHistory() {
+            console.log("[Pocket-RAG] Restoring user chat history from PocketBase...");
+            const chatBox = document.getElementById('chatBox');
+            try {
+                const res = await pb.collection('messages').getList(1, 20, { sort: 'created' });
+                if (res.items && res.items.length > 0) {
+                    let html = '<div class="msg-bot" style="color: #ffffff !important;">Merhaba! Sol taraftan dokuman tikleyip sorunuzu yazin ve Enter\'a basin.</div>';
+                    res.items.forEach(m => {
+                        const cleanQ = decodeAndEscapeHTML(m.question);
+                        const cleanA = decodeAndEscapeHTML(m.answer).replace(/\n/g, '<br>');
+                        html += `<div class="msg-user">${cleanQ}</div>`;
+                        html += `<div class="msg-bot"><strong>Cevap / Ilgili Pasajlar:</strong><br>${cleanA}</div>`;
+                    });
+                    chatBox.innerHTML = html;
+                    pruneChatHistory();
+                    chatBox.scrollTop = chatBox.scrollHeight;
+                }
+            } catch(err) {
+                console.warn("[Pocket-RAG] Could not load chat history:", err.message);
+            }
+        }
+
+        function pruneChatHistory() {
+            const chatBox = document.getElementById('chatBox');
+            const msgs = chatBox.querySelectorAll('.msg-user, .msg-bot');
+            if (msgs.length > 20) {
+                const toRemove = msgs.length - 20;
+                for (let i = 0; i < toRemove; i++) {
+                    msgs[i].remove();
+                }
+            }
+        }
+
+        async function sendQuery() {
+            const queryInput = document.getElementById('queryInput');
+            const rawQuery = queryInput.value.trim();
+            if (!rawQuery) return;
+            if (rawQuery.length > 1000) return alert('Sorunuz 1000 karakterden uzun olamaz!');
+
+            const checkedDocs = Array.from(document.querySelectorAll('.doc-check:checked')).map(c => c.value);
+            if (checkedDocs.length === 0) return alert('Lutfen en az 1 dokuman tikleyin!');
+
+            const cleanQuery = decodeAndEscapeHTML(rawQuery);
+            const chatBox = document.getElementById('chatBox');
+            chatBox.innerHTML += `<div class="msg-user">${cleanQuery}</div>`;
+            queryInput.value = '';
+            pruneChatHistory();
+            chatBox.scrollTop = chatBox.scrollHeight;
+
+            const msgId = 'loadingMsg_' + Date.now();
+            chatBox.innerHTML += `<div class="msg-bot" id="${msgId}">🔎 PocketBase uzerinden sorgulaniyor...</div>`;
+            pruneChatHistory();
+            chatBox.scrollTop = chatBox.scrollHeight;
+
+            try {
+                const headers = { 'Content-Type': 'application/json' };
+                if (pb.authStore.isValid) {
+                    headers['Authorization'] = pb.authStore.token;
+                }
+
+                const res = await fetch('/api/chat', {
+                    method: 'POST',
+                    headers: headers,
+                    body: JSON.stringify({ question: rawQuery, document_ids: checkedDocs })
+                });
+
+                const data = await res.json();
+                const msgEl = document.getElementById(msgId);
+                
+                if (!res.ok) {
+                    if (msgEl) msgEl.innerHTML = `<span style="color:#f87171 !important;">Hata: ${decodeAndEscapeHTML(data.message || 'Sorgu basarisiz oldu.')}</span>`;
+                    return;
+                }
+                
+                let answerText = data.answer || "Cevap alinamadi.";
+                let answerHtml = `<strong>Cevap / Ilgili Pasajlar:</strong><br>${decodeAndEscapeHTML(answerText).replace(/\n/g, '<br>')}`;
+                if (data.sources && data.sources.length > 0) {
+                    answerHtml += '<hr class="my-2 border-secondary"><small style="color:#38bdf8 !important;" class="fw-bold">Kaynak Pasajlar & Eslestirme Yuzdesi:</small><br>';
+                    data.sources.forEach(s => {
+                        answerHtml += `<div class="mt-2 p-2 bg-dark rounded border border-secondary small">📌 Dokuman: <i style="color:#f1f5f9 !important;">${decodeAndEscapeHTML(s.doc_name)} (Sayfa ${s.page})</i> | <span class="score-badge">%${s.score_percent} Eslesti</span><br><span style="color:#ffffff !important;">${decodeAndEscapeHTML(s.text)}</span></div>`;
+                    });
+                }
+                
+                if (msgEl) {
+                    msgEl.innerHTML = answerHtml;
+                }
+                pruneChatHistory();
+                chatBox.scrollTop = chatBox.scrollHeight;
+            } catch (err) {
+                const msgEl = document.getElementById(msgId);
+                if (msgEl) {
+                    msgEl.innerHTML = `<span style="color:#f87171 !important;">Hata: ${decodeAndEscapeHTML(err.message)}</span>`;
+                }
+            }
+        }
+
+        updateUI();
+    </script>
+</body>
+</html>

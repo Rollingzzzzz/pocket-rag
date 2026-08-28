@@ -1,0 +1,16 @@
+[Unit]
+Description=PocketBase Service for Pocket-RAG
+After=network.target
+
+[Service]
+Type=simple
+User=root
+Group=root
+WorkingDirectory=/opt/pocket-rag
+ExecStart=/opt/pocket-rag/pocketbase serve --dir=/opt/pocket-rag/pb_data --publicDir=/opt/pocket-rag/pb_public --hooksDir=/opt/pocket-rag/pb_hooks --http=0.0.0.0:80
+Restart=always
+RestartSec=3
+LimitNOFILE=65536
+
+[Install]
+WantedBy=multi-user.target
